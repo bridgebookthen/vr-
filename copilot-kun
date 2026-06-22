@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>クーロンの法則シミュレーション</title>
+    <style>
+        body { margin: 0; overflow: hidden; }
+        canvas { display: block; }
+    </style>
+</head>
+<body>
+    <!-- Babylon.js のライブラリを読み込む -->
+    <script src="https://cdn.jsdelivr.net/npm/babylonjs@6.0.0/babylon.js"></script>
+    
+    <script>
+        // ========== ステップ1: 基本設定 ==========
+        const canvas = document.querySelector('canvas') || document.createElement('canvas');
+        document.body.appendChild(canvas);
+        
+        const engine = new BABYLON.Engine(canvas, true);
+        const scene = new BABYLON.Scene(engine);
+        scene.clearColor = new BABYLON.Color3(0.9, 0.9, 0.9); // 背景色（薄いグレー）
+        
+        
+        // ========== ステップ2: カメラを設定 ==========
+        // 「見る視点」を決める
+        const camera = new BABYLON.ArcRotateCamera(
+            "camera",           // カメラの名前
+            0,                  // 角度（横方向）
+            Math.PI / 3,        // 角度（縦方向）
+            40,                 // カメラから見る物体までの距離
+            new BABYLON.Vector3(0, 0, 0),  // カメラが見つめる中心点
+            scene
+        );
+        camera.attachControl(canvas, true);
+        
+        
+        // ========== ステップ3: 光を追加 ==========
+        // 「明かり」をつけないと、物体が見えない
+        const light = new BABYLON.HemisphericLight(
+            "light",
+            new BABYLON.Vector3(0, 1, 0),
+            scene
+        );
+        light.intensity = 0.7; // 明るさ
+        
+        
+        // ========== ステップ4: 球を2つ作る ==========
+        // 赤い球（＋の電気）
+        const redSphere = BABYLON.MeshBuilder.CreateSphere(
+            "redSphere",
+            { diameter: 1.5, segments: 32 },
+            scene
+        );
+        redSphere.position = new BABYLON.Vector3(-10, 0, 0); // 左側に配置
+        
+        // 赤い素材を作る
+        const redMaterial = new BABYLON.StandardMaterial("redMat", scene);
+        redMaterial.diffuse = new BABYLON.Color3(1, 0, 0); // 赤色
+        redSphere.material = redMaterial;
+        
+        // 青い球（ーの電気）
+        const blueSphere = BABYLON.MeshBuilder.CreateSphere(
+            "blueSphere",
+            { diameter: 1.5, segments: 32 },
+            scene
+        );
+        blueSphere.position = new BABYLON.Vector3(10, 0, 0); // 右側に配置
+        
+        // 青い素材を作る
+        const blueMaterial = new BABYLON.StandardMaterial("blueMat", scene);
+        blueMaterial.diffuse = new BABYLON.Color3(0, 0, 1); // 青色
+        blueSphere.material = blueMaterial;
+        
+        // 速度を記録する変数
+        redSphere.velocity = new BABYLON.Vector3(0, 0, 0);
+        blueSphere.velocity = new BABYLON.Vector3(0, 0, 0);
+        
+        
+        // ========== ステップ5: クーロンの法則を計算する関数 ==========
+        function calculateCoulombForce(sphere1, sphere2) {
+            // 2つの球の位置を取得
+            const pos1 = sphere1.position;
+            const pos2 = sphere2.position;
+            
+            // 距離を計算（ピタゴラスの定理）
+            const dx = pos2.x - pos1.x;
+            const dy = pos2.y - pos1.y;
+            const dz = pos2.z - pos1.z;
+            const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            
+            // 距離が近すぎる場合は計算しない（エラー防止）
+            if (distance < 1) return new BABYLON.Vector3(0, 0, 0);
+            
+            // クーロン力 = K / (距離 × 距離)
+            // K は定数。大きいほど力が強い
+            const K = 200;
+            const force = K / (distance * distance);
+            
+            // 力の方向を計算（正規化）
+            const direction = new BABYLON.Vector3(dx, dy, dz).normalize();
+            
+            // 力ベクトルを計算
+            return direction.scale(force);
+        }
+        
+        
+        // ========== ステップ6: アニメーションループ ==========
+        engine.runRenderLoop(() => {
+            // フレームごとに実行される（1秒間に何十回も）
+            
+            // 赤い球にかかる力を計算
+            const forceOnRed = calculateCoulombForce(redSphere, blueSphere);
+            redSphere.velocity.addInPlace(forceOnRed.scale(0.001)); // 速度に加える
+            
+            // 青い球にかかる力を計算（反対方向）
+            const forceOnBlue = calculateCoulombForce(blueSphere, redSphere);
+            blueSphere.velocity.addInPlace(forceOnBlue.scale(0.001)); // 速度に加える
+            
+            // 速度減衰（摩擦のようなもの。そうしないと無限に加速する）
+            redSphere.velocity.scaleInPlace(0.95);
+            blueSphere.velocity.scaleInPlace(0.95);
+            
+            // 位置を更新（速度分だけ移動）
+            redSphere.position.addInPlace(redSphere.velocity);
+            blueSphere.position.addInPlace(blueSphere.velocity);
+            
+            // シーンを描画
+            scene.render();
+        });
+        
+        
+        // ========== ステップ7: ウィンドウサイズ変更時の対応 ==========
+        window.addEventListener('resize', () => {
+            engine.resize();
+        });
+    </script>
+</body>
+</html>
